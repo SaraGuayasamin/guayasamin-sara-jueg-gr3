@@ -23,6 +23,8 @@ const PulsoLevels = (() => {
     text(dx, y, str) { this.texts.push({ x: this.c + dx, y, str }); return this; }
     section(color, accent) { this.sections.push({ x: this.c, color, accent }); return this; }
     mirror(v) { this.m = v; return this; }
+    // Arena del jefe: el Director Mudo aparece aquí y hay len casillas para derrotarlo.
+    boss(hp, len) { this.bossInfo = { x: this.c, hp }; return this.adv(len); }
 
     // Patrones reutilizables
     one() { return this.spike(0).adv(8); }
@@ -63,7 +65,7 @@ const PulsoLevels = (() => {
       return this.adv(10);
     }
     done(meta) {
-      return { ...meta, length: this.length, ents: this.ents, gaps: this.gaps, ceilGaps: this.ceilGaps, sections: this.sections, texts: this.texts };
+      return { ...meta, length: this.length, ents: this.ents, gaps: this.gaps, ceilGaps: this.ceilGaps, sections: this.sections, texts: this.texts, boss: this.bossInfo || null };
     }
   }
 
@@ -170,7 +172,9 @@ const PulsoLevels = (() => {
     b.portal(0, 'fast').adv(14);
     b.three().two().bridge().squad().orbRun(2).breakWall();
     b.portal(0, 'normal').adv(10);
-    b.adv(4).finish();
+    b.section(0x1a0a2e, 0xff4d6d).text(2, 6, '¡El Director Mudo! Dispárale con X').adv(8);
+    b.boss(8, 150);
+    b.finish();
     return b.done({
       name: 'Tormenta', difficulty: 'Difícil', stars: 3,
       music: { root: 40, prog: [0, 3, -2, -4], minor: true },

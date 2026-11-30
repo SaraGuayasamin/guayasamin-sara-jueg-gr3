@@ -149,6 +149,17 @@ class PulsoAudio {
       this.hit(t, 0.22, 0.5, 500);
     } else if (name === 'ui') {
       this.tone('sine', 880, t, 0.06, 0.12);
+    } else if (name === 'note') {
+      // Nota muda del Director: un pitido apagado, casi ruido
+      this.tone('triangle', 196, t, 0.12, 0.12, 150);
+      this.hit(t, 0.06, 0.08, 1200);
+    } else if (name === 'boss') {
+      [0, 1, 6].forEach((n) => this.tone('sawtooth', 110 * Math.pow(2, n / 12), t, 0.9, 0.09));
+    } else if (name === 'bossdown') {
+      [0, 4, 7, 11, 14, 19].forEach((n, i) => this.tone('triangle', 392 * Math.pow(2, n / 12), t + i * 0.09, 0.5, 0.12));
+      this.hit(t, 0.5, 0.4, 400);
+    } else if (name === 'gameover') {
+      [12, 7, 3, 0].forEach((n, i) => this.tone('square', 220 * Math.pow(2, n / 12), t + i * 0.18, 0.3, 0.1));
     }
     this.songBus = bus;
   }

@@ -23,6 +23,9 @@ const PulsoSim = (() => {
   const COIN_RADIUS = 36;
   const PRESS_BUFFER = 0.1;
   const COYOTE = 0.06;
+  // Salto variable: soltar antes de la cima recorta el salto, pero nunca por debajo de este mínimo.
+  const VAR_JUMP_MIN = 0.16;
+  const VAR_JUMP_CUT = 0.65;
 
   const SHOT_SPEED = 1150;
   const SHOT_LIFE = 0.55;
@@ -35,6 +38,16 @@ const PulsoSim = (() => {
   const ENEMY_LEAD = 900; // nacen fuera de pantalla: la alerta "!" avisa antes de que entren
   const ENEMY_HALF_W = 22;
   const ENEMY_HALF_H = 14;
+
+  // Jefe final: el Director Mudo flota por delante de Lumi y le lanza notas mudas.
+  const BOSS_AHEAD = 420;
+  const BOSS_ENTER = 0.8;
+  const BOSS_HALF_W = 40;
+  const BOSS_HALF_H = 60;
+  const BOSS_Y = 380;
+  const BOSS_AMP = 60;
+  const BOSS_WIN_DELAY = 1.2;
+  const NOTE_SPEED = 60;
 
   const rowTop = (r) => FLOOR_Y - (r + 1) * TILE;
   const rowBottom = (r) => FLOOR_Y - r * TILE;
@@ -94,7 +107,8 @@ const PulsoSim = (() => {
     portals.sort((a, b) => a.x - b.x);
     enemies.sort((a, b) => a.x - b.x);
     enemies.forEach((e, i) => { e.id = i; });
-    return { ...raw, cols, portals, coins, walls, enemies, endX };
+    const boss = raw.boss ? { x: raw.boss.x * TILE, hp: raw.boss.hp } : null;
+    return { ...raw, cols, portals, coins, walls, enemies, boss, endX };
   }
 
   function createState() {
@@ -102,13 +116,15 @@ const PulsoSim = (() => {
       n: 0, t: 0, x: 0, y: FLOOR_Y - SIZE / 2, vy: 0, g: 1,
       mode: 'cube', speed: BASE_SPEED, onGround: true, hold: false,
       buf: 0, coy: 0, jumped: false, used: [], coins: 0, nextPortal: 0,
-      soul: SOUL_MAX, cd: 0, shots: [], foes: [], broken: [], nextEnemy: 0, boomX: 0, boomY: 0,
+      soul: SOUL_MAX, cd: 0, shots: [], foes: [], broken: [], nextEnemy: 0, boomX: 0, boomY: 0, boomKind: '',
+      vj: false, jt: 0, boss: null, noteId: 0,
       dead: false, won: false, ev: [],
     };
   }
 
   const clone = (s) => ({
     ...s,
+    boss: s.boss && { ...s.boss },
     used: s.used.slice(),
     broken: s.broken.slice(),
     shots: s.shots.map((o) => ({ ...o })),
@@ -116,11 +132,58 @@ const PulsoSim = (() => {
     ev: [],
   });
 
-  function boom(s, x, y) {
+  function boom(s, x, y, kind) {
     s.soul = Math.min(SOUL_MAX, s.soul + SOUL_ON_HIT);
     s.boomX = x;
     s.boomY = y;
+    s.boomKind = kind;
     s.ev.push('boom');
+  }
+
+  // Ritmo de ataque: una nota cada 4 pulsos (un compás); con la mitad de vida, cada 3.
+  const BOSS_PATTERN = ['low', 'high', 'low', 'sine'];
+  const BOSS_PATTERN_ANGRY = ['low', 'high', 'high', 'low', 'sine'];
+
+  function updateBoss(s, level) {
+    if (!level.boss) return;
+    if (!s.boss && s.x >= level.boss.x) {
+      s.boss = { hp: level.boss.hp, max: level.boss.hp, t: 0, x: 0, y: BOSS_Y, nextFire: 1.4, shots: 0, dead: false, deadT: 0 };
+      s.ev.push('boss');
+    }
+    const b = s.boss;
+    if (!b) return;
+    b.t += DT;
+    b.x = s.x + BOSS_AHEAD + Math.max(0, (BOSS_ENTER - b.t) / BOSS_ENTER) * 500;
+    b.y = BOSS_Y + BOSS_AMP * Math.sin((2 * Math.PI * b.t) / (BEAT * 8));
+    if (b.dead) {
+      b.deadT += DT;
+      if (b.deadT >= BOSS_WIN_DELAY) s.won = true;
+      return;
+    }
+    if (b.t >= b.nextFire) {
+      const angry = b.hp * 2 <= b.max;
+      const pattern = angry ? BOSS_PATTERN_ANGRY : BOSS_PATTERN;
+      const kind = pattern[b.shots % pattern.length];
+      const cy = kind === 'low' ? rowTop(0) + TILE / 2 : rowTop(2) + TILE / 2;
+      s.foes.push({ id: -1, note: s.noteId++, boss: true, kind: kind === 'sine' ? 'sine' : 'line', x: b.x - BOSS_HALF_W, y: cy, cy, t: 0, v: NOTE_SPEED });
+      b.shots++;
+      b.nextFire += BEAT * (angry ? 3 : 4);
+      s.ev.push('note');
+    }
+  }
+
+  function hitBoss(s, shot) {
+    const b = s.boss;
+    if (!b || b.dead || b.t < BOSS_ENTER) return false;
+    if (Math.abs(b.x - shot.x) > BOSS_HALF_W + 14 || Math.abs(b.y - shot.y) > BOSS_HALF_H + SHOT_HALF_H) return false;
+    b.hp--;
+    boom(s, shot.x, shot.y, 'boss');
+    if (b.hp <= 0) {
+      b.dead = true;
+      s.foes = s.foes.filter((f) => !f.boss);
+      s.ev.push('bossdown');
+    }
+    return true;
   }
 
   // El poder: una onda que avanza y destruye la primera nave o muro agrietado que toca.
@@ -134,12 +197,13 @@ const PulsoSim = (() => {
       s.ev.push('shoot');
     }
 
+    updateBoss(s, level);
     while (s.nextEnemy < level.enemies.length && level.enemies[s.nextEnemy].x <= s.x) {
       const e = level.enemies[s.nextEnemy++];
       s.foes.push({ id: e.id, kind: e.kind, x: s.x + ENEMY_LEAD, y: e.cy, cy: e.cy, t: 0 });
     }
     for (const f of s.foes) {
-      f.x -= ENEMY_SPEED * DT;
+      f.x -= (f.v || ENEMY_SPEED) * DT;
       f.t += DT;
       if (f.kind === 'sine') f.y = f.cy + 60 * Math.sin((2 * Math.PI * f.t) / (BEAT * 2));
     }
@@ -153,16 +217,17 @@ const PulsoSim = (() => {
         const f = s.foes[i];
         if (Math.abs(f.x - shot.x) <= ENEMY_HALF_W + 14 && Math.abs(f.y - shot.y) <= ENEMY_HALF_H + SHOT_HALF_H) {
           s.foes.splice(i, 1);
-          boom(s, f.x, f.y);
+          boom(s, f.x, f.y, 'foe');
           return false;
         }
       }
+      if (hitBoss(s, shot)) return false;
       for (const o of level.cols[Math.floor(shot.x / TILE)] || []) {
         if (o.k !== 'solid' || o.edge || shot.y + SHOT_HALF_H <= o.y0 || shot.y - SHOT_HALF_H >= o.y1) continue;
         if (!o.breakable) return false;
         if (!s.broken.includes(o.id)) {
           s.broken.push(o.id);
-          boom(s, shot.x, shot.y);
+          boom(s, shot.x, shot.y, 'wall');
           return false;
         }
       }
@@ -217,6 +282,7 @@ const PulsoSim = (() => {
           s.buf = 0;
           s.onGround = false;
           s.jumped = true;
+          s.vj = false;
           if (o.k === 'gorb') { s.g = -s.g; s.vy = -ORB * 0.45 * s.g; } else s.vy = -ORB * s.g;
           s.ev.push('orb');
         }
@@ -225,6 +291,7 @@ const PulsoSim = (() => {
           s.used.push(o.id);
           s.onGround = false;
           s.jumped = true;
+          s.vj = false;
           s.vy = -PAD * s.g;
           s.ev.push('pad');
         }
@@ -243,7 +310,14 @@ const PulsoSim = (() => {
         s.onGround = false;
         s.jumped = true;
         s.coy = 0;
+        s.vj = true;
+        s.jt = 0;
         s.ev.push('jump');
+      }
+      if (s.vj) {
+        s.jt += DT;
+        if (s.vy * s.g >= 0) s.vj = false;
+        else if (!hold && s.jt >= VAR_JUMP_MIN) { s.vy *= VAR_JUMP_CUT; s.vj = false; }
       }
       s.vy = Math.max(-MAX_V, Math.min(MAX_V, s.vy + G * s.g * DT));
     } else {
@@ -298,11 +372,16 @@ const PulsoSim = (() => {
     }
 
     if (s.y > FLOOR_Y + 120 || s.y < CEIL_Y - 120) s.dead = true;
-    if (!s.dead && s.x >= level.endX) s.won = true;
+    if (!s.dead && s.x >= level.endX) {
+      // Con jefe, solo se gana derrotándolo: si la arena se acaba antes, la Estática atrapa a Lumi.
+      if (level.boss && !(s.boss && s.boss.dead)) s.dead = true;
+      else s.won = true;
+    }
+    if (s.dead) s.won = false;
     return s;
   }
 
-  return { TILE, FLOOR_Y, CEIL_Y, BEAT, BPM, BASE_SPEED, DT, SIZE, SOUL_MAX, rowTop, rowBottom, prepare, createState, clone, step };
+  return { TILE, FLOOR_Y, CEIL_Y, BEAT, BPM, BASE_SPEED, DT, SIZE, SOUL_MAX, BOSS_HALF_W, BOSS_HALF_H, rowTop, rowBottom, prepare, createState, clone, step };
 })();
 
 if (typeof module !== 'undefined') module.exports = PulsoSim;

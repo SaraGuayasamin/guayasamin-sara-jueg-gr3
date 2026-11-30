@@ -16,8 +16,8 @@ const DEATH_LINES = [
 
 // Guardado local: si el navegador lo bloquea, el juego sigue funcionando sin récords.
 const save = {
-  key: 'pulso-neon-v1',
-  data: { best: {}, coins: {}, muted: false },
+  key: 'brisamisa-v1',
+  data: { best: {}, coins: {}, score: {}, muted: false, seenIntro: false },
   load() {
     try { Object.assign(this.data, JSON.parse(localStorage.getItem(this.key)) || {}); } catch (e) { /* sin guardado */ }
   },
@@ -25,6 +25,24 @@ const save = {
     try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) { /* sin guardado */ }
   },
 };
+
+// Puntaje: cada acción vale puntos; la distancia suma poco a poco y los corazones sobrantes son bonus.
+const POINTS = { wall: 100, foe: 150, boss: 250, bossdown: 2000, coin: 500, tile: 5, heart: 1000 };
+const LIVES = 3;
+
+// Historia: escenas cortas antes del primer nivel y después de vencer al Director Mudo.
+const STORY_INTRO = [
+  { art: 'city', text: 'En Metrónoma todo iba a tiempo.\nSemáforos, puentes y trenes seguían el latido\ndel Corazón de Compás, en lo alto de la Torre Tormenta.' },
+  { art: 'boss', text: 'Una noche, el Director Mudo detuvo el Corazón.\nDe su batuta brotó la Estática: pinchos, muros agrietados\ny el Enjambre Mudo, naves que aparecen de la nada.' },
+  { art: 'lumi', text: 'La última canción de la ciudad, BRISAMISA,\nquedó atrapada en los audífonos de Lumi, la mensajera.\nSi Lumi deja de correr, la canción se apaga.' },
+  { art: 'lumi', text: 'ESPACIO salta (toque corto = salto bajo).\nX lanza una nota de alma que rompe la Estática.\nTienes 3 corazones por barrio. ¡Corre, Lumi!' },
+];
+const STORY_ENDING = [
+  { art: 'boss', text: 'El Director Mudo cae de rodillas.\nLa Estática se deshace en notas grises.' },
+  { art: 'boss', text: '«Ya no podía oírla», susurra.\n«Toqué tanto la misma canción que dejé de escucharla.\nPensé que el silencio me la devolvería.»' },
+  { art: 'lumi', text: 'Lumi se quita los audífonos y se los ofrece.\nSuena Brisamisa: suave, como una brisa\nque entra por la ventana.' },
+  { art: 'city', text: 'El Corazón de Compás vuelve a latir.\nMetrónoma se enciende compás a compás.\nY el Director, por primera vez en años, sonríe.' },
+];
 
 const P = { H: 0xf472b6, h: 0xbe185d, S: 0xffd7b5, E: 0x1e1b4b, W: 0xffffff, R: 0xfb7185, D: 0x22d3ee, d: 0x0e7490, C: 0x7c3aed, B: 0xfacc15 };
 const LUMI_HEAD = [
@@ -124,6 +142,36 @@ class BootScene extends Phaser.Scene {
       g.fillStyle(0xffffff, 1).fillEllipse(24, 38, 20, 70);
       g.fillStyle(0x22d3ee, 1).fillEllipse(16, 38, 16, 62);
     });
+    // El Director Mudo: frac negro, cabeza de estática y la boca tachada
+    bake('boss', 100, 132, () => {
+      g.fillStyle(0xff4d6d, 0.18).fillEllipse(50, 70, 100, 124);
+      g.fillStyle(0x15121f, 1).fillTriangle(50, 40, 10, 130, 90, 130);
+      g.fillStyle(0x2a2440, 1).fillTriangle(50, 40, 30, 130, 70, 130);
+      g.fillStyle(0xffffff, 1).fillTriangle(50, 46, 41, 78, 59, 78);
+      g.fillStyle(0xff4d6d, 1).fillTriangle(44, 48, 50, 54, 56, 48);
+      g.fillStyle(0x15121f, 1).fillTriangle(30, 60, 4, 50, 8, 62);
+      g.lineStyle(3, 0xffffff, 1).lineBetween(6, 56, 0, 18);
+      g.fillStyle(0xff4d6d, 1).fillCircle(2, 18, 3);
+      g.fillStyle(0x6b7280, 1).fillCircle(50, 26, 21);
+      for (let i = 0; i < 70; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * 18;
+        g.fillStyle(Math.random() < 0.5 ? 0xd1d5db : 0x374151, 1).fillRect(50 + Math.cos(a) * r, 26 + Math.sin(a) * r, 3, 3);
+      }
+      g.fillStyle(0xff4d6d, 1).fillRect(38, 20, 8, 4).fillRect(54, 20, 8, 4);
+      g.lineStyle(3, 0xff4d6d, 1).lineBetween(40, 32, 60, 40).lineBetween(40, 40, 60, 32);
+    });
+    bake('note', 36, 40, () => {
+      g.fillStyle(0x9ca3af, 0.25).fillCircle(14, 28, 14);
+      g.fillStyle(0xd1d5db, 1).fillEllipse(13, 30, 18, 13);
+      g.fillStyle(0xd1d5db, 1).fillRect(19, 4, 4, 26);
+      g.fillStyle(0xd1d5db, 1).fillTriangle(23, 4, 34, 12, 23, 16);
+      g.lineStyle(2, 0xff4d6d, 1).strokeEllipse(13, 30, 18, 13);
+    });
+    bake('heart', 24, 22, () => {
+      g.fillStyle(0xf472b6, 1).fillCircle(7, 7, 7).fillCircle(17, 7, 7).fillTriangle(0, 9, 24, 9, 12, 22);
+      g.fillStyle(0xffffff, 0.7).fillRect(4, 4, 4, 3);
+    });
     bake('soul', 22, 22, () => {
       g.fillStyle(0xffffff, 1).fillCircle(11, 11, 10);
       g.fillStyle(0x22d3ee, 1).fillCircle(11, 11, 7);
@@ -204,12 +252,12 @@ class MenuScene extends Phaser.Scene {
     this.stars = this.add.tileSprite(0, 0, WIDTH, HEIGHT, 'stars').setOrigin(0).setAlpha(0.8);
     this.peaks = this.add.tileSprite(0, 330, WIDTH, 260, 'peaks').setOrigin(0).setTint(0x2a1f6b);
 
-    const title = this.add.text(WIDTH / 2, 86, 'PULSO NEÓN', {
-      fontFamily: FONT, fontSize: '68px', fontStyle: '900', color: '#ffffff', stroke: '#22d3ee', strokeThickness: 5,
+    const title = this.add.text(WIDTH / 2, 86, 'BRISAMISA', {
+      fontFamily: FONT, fontSize: '72px', fontStyle: '900', color: '#ffffff', stroke: '#f472b6', strokeThickness: 6,
     }).setOrigin(0.5);
     this.tweens.add({ targets: title, scale: 1.04, duration: S.BEAT * 500, yoyo: true, repeat: -1, ease: 'Sine.easeOut' });
 
-    this.add.text(WIDTH / 2, 148, 'Salta al ritmo. Muere. Repite. Presume.', {
+    this.add.text(WIDTH / 2, 148, 'Corre al ritmo y devuélvele su canción a Metrónoma', {
       fontFamily: FONT, fontSize: '20px', color: '#c7d2fe',
     }).setOrigin(0.5);
 
@@ -224,10 +272,10 @@ class MenuScene extends Phaser.Scene {
       .setOrigin(1, 0).setInteractive({ useHandCursor: true });
     this.muteLabel.on('pointerdown', () => this.toggleMute());
 
-    this.add.text(WIDTH / 2, 530, '←  →  nivel     ESPACIO  saltar     X  poder     P  práctica     M  sonido', {
+    this.add.text(WIDTH / 2, 530, '←  →  nivel    ESPACIO  saltar    X  poder    P  práctica    H  historia    M  sonido', {
       fontFamily: FONT, fontSize: '16px', color: '#a5b4fc',
     }).setOrigin(0.5);
-    this.add.text(WIDTH / 2, 566, 'Sara Guayasamin · ISWD823 · Hecho con Phaser 3', {
+    this.add.text(WIDTH / 2, 566, 'Brisamisa · Sara Guayasamin · ISWD823 · Hecho con Phaser 3', {
       fontFamily: FONT, fontSize: '13px', color: '#818cf8',
     }).setOrigin(0.5);
 
@@ -239,6 +287,7 @@ class MenuScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-ENTER', () => this.startLevel());
     this.input.keyboard.on('keydown-P', () => this.togglePractice());
     this.input.keyboard.on('keydown-M', () => this.toggleMute());
+    this.input.keyboard.on('keydown-H', () => this.showStory());
 
     this.select(this.selected, true);
     this.togglePractice(false);
@@ -254,7 +303,8 @@ class MenuScene extends Phaser.Scene {
     const name = this.add.text(0, -18, level.name, { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5);
     const diff = this.add.text(0, 10, level.difficulty, { fontFamily: FONT, fontSize: '16px', color: '#c7d2fe' }).setOrigin(0.5);
     const best = save.data.best[i] || 0;
-    const record = this.add.text(0, 38, best >= 100 ? '¡COMPLETADO!' : `Récord: ${best}%`, {
+    const score = save.data.score[i] || 0;
+    const record = this.add.text(0, 38, best >= 100 ? `¡COMPLETADO! · ${score} pts` : `Récord: ${best}%`, {
       fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: best >= 100 ? '#4ade80' : '#a5b4fc',
     }).setOrigin(0.5);
     const mask = save.data.coins[i] || 0;
@@ -294,12 +344,104 @@ class MenuScene extends Phaser.Scene {
 
   startLevel() {
     audio.unlock();
-    this.scene.start('Play', { level: this.selected, practice: this.practice });
+    const play = { scene: 'Play', data: { level: this.selected, practice: this.practice } };
+    // La primera vez que se entra al primer barrio se cuenta la historia.
+    if (this.selected === 0 && !save.data.seenIntro) {
+      save.data.seenIntro = true;
+      save.write();
+      this.scene.start('Story', { pages: STORY_INTRO, title: 'Prólogo', next: play });
+    } else {
+      this.scene.start(play.scene, play.data);
+    }
+  }
+
+  showStory() {
+    audio.unlock();
+    audio.sfx('ui');
+    this.scene.start('Story', { pages: STORY_INTRO, title: 'Prólogo', next: { scene: 'Menu', data: { level: this.selected } } });
   }
 
   update(time, delta) {
     this.stars.tilePositionX += delta * 0.01;
     this.peaks.tilePositionX += delta * 0.03;
+  }
+}
+
+class StoryScene extends Phaser.Scene {
+  constructor() { super('Story'); }
+
+  init(data) {
+    this.pages = data.pages;
+    this.heading = data.title;
+    this.next = data.next;
+    this.footer = data.footer || '';
+    this.page = -1;
+    this.done = false;
+  }
+
+  create() {
+    this.cameras.main.setBackgroundColor(0x0d0b2b);
+    this.stars = this.add.tileSprite(0, 0, WIDTH, HEIGHT, 'stars').setOrigin(0).setAlpha(0.8);
+    this.peaks = this.add.tileSprite(0, 360, WIDTH, 260, 'peaks').setOrigin(0).setTint(0x2a1f6b);
+    this.add.text(WIDTH / 2, 50, this.heading.toUpperCase(), {
+      fontFamily: FONT, fontSize: '22px', fontStyle: '900', color: '#f472b6',
+    }).setOrigin(0.5);
+    this.art = this.add.image(WIDTH / 2, 200, 'lumi-run1');
+    // La Torre Tormenta con el Corazón de Compás latiendo en la cima
+    this.tower = this.add.container(WIDTH / 2, 272);
+    for (let i = 0; i < 7; i++) {
+      const h = 120 + (i % 3) * 50;
+      this.tower.add(this.add.rectangle(-150 + i * 50, 90 - h / 2, 34, h, 0x1e1b4b).setStrokeStyle(2, 0x22d3ee, 0.8));
+    }
+    this.tower.add(this.add.rectangle(0, -20, 40, 220, 0x1e1b4b).setStrokeStyle(3, 0xf472b6));
+    this.heart = this.add.image(0, -150, 'heart').setScale(2);
+    this.tower.add(this.heart);
+    this.tweens.add({ targets: this.heart, scale: 2.5, duration: S.BEAT * 500, yoyo: true, repeat: -1 });
+    this.text = this.add.text(WIDTH / 2, 420, '', {
+      fontFamily: FONT, fontSize: '22px', color: '#ffffff', align: 'center', lineSpacing: 8,
+      stroke: '#000000', strokeThickness: 4,
+    }).setOrigin(0.5);
+    this.hint = this.add.text(WIDTH / 2, 566, '', { fontFamily: FONT, fontSize: '15px', color: '#a5b4fc' }).setOrigin(0.5);
+    const kb = this.input.keyboard;
+    kb.on('keydown-SPACE', () => this.advance());
+    kb.on('keydown-ENTER', () => this.advance());
+    kb.on('keydown-ESC', () => this.finish());
+    this.input.on('pointerdown', () => this.advance());
+    this.advance();
+  }
+
+  advance() {
+    if (this.done) return;
+    this.page++;
+    if (this.page >= this.pages.length) { this.finish(); return; }
+    if (this.page > 0) audio.sfx('ui');
+    const p = this.pages[this.page];
+    this.tower.setVisible(p.art === 'city');
+    this.art.setVisible(p.art !== 'city');
+    if (p.art === 'boss') this.art.setTexture('boss').setScale(1.4);
+    else if (p.art === 'lumi') this.art.setTexture('lumi-run1').setScale(3);
+    const last = this.page === this.pages.length - 1;
+    this.text.setText(last && this.footer ? `${p.text}\n\n${this.footer}` : p.text).setAlpha(0);
+    this.tweens.add({ targets: this.text, alpha: 1, duration: 350 });
+    this.hint.setText(`${this.page + 1}/${this.pages.length}   ·   ESPACIO o clic: seguir   ·   ESC: saltar`);
+  }
+
+  finish() {
+    if (this.done) return;
+    this.done = true;
+    this.scene.start(this.next.scene, this.next.data);
+  }
+
+  update(time, delta) {
+    this.stars.tilePositionX += delta * 0.01;
+    this.peaks.tilePositionX += delta * 0.03;
+    const key = this.art.texture.key;
+    if (key === 'lumi-run1' || key === 'lumi-run2') {
+      this.art.setTexture(Math.floor(time / 120) % 2 ? 'lumi-run2' : 'lumi-run1');
+      this.art.y = 200;
+    } else {
+      this.art.y = 200 + Math.sin(time / 400) * 8;
+    }
   }
 }
 
@@ -320,6 +462,11 @@ class PlayScene extends Phaser.Scene {
     this.phase = 'play';
     this.acc = 0;
     this.autoplay = null;
+    this.lives = this.practice ? Infinity : LIVES;
+    this.score = 0;
+    this.checkpointScore = 0;
+    this.squash = 0;
+    this.zoomKick = 0;
   }
 
   create() {
@@ -357,6 +504,8 @@ class PlayScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '38px', fontStyle: '900', color: '#ff2d55', stroke: '#ffffff', strokeThickness: 4,
     }).setOrigin(0.5).setScrollFactor(0).setDepth(19).setVisible(false));
     this.shotSprites = [];
+    this.noteSprites = [];
+    this.bossSprite = this.add.image(0, 0, 'boss').setDepth(5).setVisible(false);
 
     // Suelo y techo: tramos continuos, cortados donde hay huecos
     const addStrips = (gaps, y, h, key, origin) => {
@@ -455,6 +604,16 @@ class PlayScene extends Phaser.Scene {
     }
     this.coinHud = [0, 1, 2].map((n) => this.add.image(WIDTH - 90 + n * 30, 50, 'star').setScale(0.55).setScrollFactor(0).setDepth(depth));
     this.soulHud = [0, 1, 2].map((n) => this.add.image(26 + n * 26, 72, 'soul').setScrollFactor(0).setDepth(depth));
+    this.heartHud = [0, 1, 2].map((n) => this.add.image(26 + n * 28, 100, 'heart').setScrollFactor(0).setDepth(depth).setVisible(!this.practice));
+    this.scoreText = this.add.text(WIDTH - 14, 70, '0 pts', { fontFamily: FONT, fontSize: '20px', fontStyle: '900', color: '#ffffff', stroke: '#000000', strokeThickness: 4 })
+      .setOrigin(1, 0).setScrollFactor(0).setDepth(depth);
+    this.bossHud = this.add.container(WIDTH / 2, 52).setScrollFactor(0).setDepth(depth).setVisible(false);
+    this.bossBar = this.add.rectangle(-150, 10, 300, 10, 0xff4d6d).setOrigin(0, 0.5);
+    this.bossHud.add([
+      this.add.text(0, -8, 'DIRECTOR MUDO', { fontFamily: FONT, fontSize: '14px', fontStyle: '900', color: '#ff4d6d', stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5),
+      this.add.rectangle(0, 10, 304, 14, 0x000000, 0.6).setStrokeStyle(2, 0xffffff, 0.8),
+      this.bossBar,
+    ]);
     if (this.sys.game.device.input.touch) {
       // Pantallas táctiles: botón propio para el poder
       this.fireButton = this.add.circle(WIDTH - 66, HEIGHT - 58, 44, 0x22d3ee, 0.45).setStrokeStyle(3, 0xffffff)
@@ -484,6 +643,7 @@ class PlayScene extends Phaser.Scene {
     kb.on('keydown-ESC', () => this.togglePause());
     kb.on('keydown-P', () => this.togglePause());
     kb.on('keydown-Q', () => { if (this.phase !== 'play' && this.phase !== 'dying') this.toMenu(); });
+    kb.on('keydown-R', () => { if (this.phase === 'gameover') this.retry(); });
     kb.on('keydown-M', () => {
       save.data.muted = !save.data.muted;
       save.write();
@@ -496,6 +656,28 @@ class PlayScene extends Phaser.Scene {
   confirm() {
     if (this.phase === 'paused') this.togglePause();
     else if (this.phase === 'won') this.toNext();
+    else if (this.phase === 'gameover') this.retry();
+  }
+
+  retry() {
+    audio.sfx('ui');
+    this.scene.restart({ level: this.levelIndex, practice: this.practice });
+  }
+
+  addScore(points) {
+    if (!points) return;
+    this.score += points;
+    this.tweens.killTweensOf(this.scoreText);
+    this.scoreText.setScale(1.3);
+    this.tweens.add({ targets: this.scoreText, scale: 1, duration: 180 });
+  }
+
+  totalScore() {
+    return this.score + POINTS.tile * Math.floor(this.sim.x / S.TILE);
+  }
+
+  refreshHearts() {
+    this.heartHud.forEach((h, i) => h.setAlpha(i < this.lives ? 1 : 0.18));
   }
 
   onHidden() {
@@ -523,6 +705,10 @@ class PlayScene extends Phaser.Scene {
     this.attempts++;
     this.sim = this.checkpoint ? S.clone(this.checkpoint) : S.createState();
     if (this.checkpoint) this.sim.hold = false;
+    this.score = this.checkpointScore;
+    this.refreshHearts();
+    this.squash = 0;
+    this.zoomKick = 0;
     this.nextSection = this.level.sections.filter((s) => s.x * S.TILE <= this.sim.x).length;
     this.applySection(Math.max(0, this.nextSection - 1), true);
     this.acc = 0;
@@ -607,15 +793,39 @@ class PlayScene extends Phaser.Scene {
     for (const ev of this.sim.ev) {
       if (ev === 'land') {
         this.dust.explode(5, this.sim.x, this.sim.y + (S.SIZE / 2) * this.sim.g);
+        this.squash = 0.22;
+      } else if (ev === 'jump') {
+        audio.sfx('jump');
+        this.squash = -0.2;
+      } else if (ev === 'shoot') {
+        audio.sfx('shoot');
+        this.zoomKick = Math.max(this.zoomKick, 0.025);
       } else if (ev === 'coin') {
         audio.sfx('coin');
+        this.addScore(POINTS.coin);
         this.syncCoins();
       } else if (ev === 'boom') {
+        const kind = this.sim.boomKind;
+        const big = kind === 'boss';
         audio.sfx('boom');
+        this.addScore(POINTS[kind]);
         this.syncWalls();
-        this.burst.explode(22, this.sim.boomX, this.sim.boomY);
-        this.spawnShards(this.sim.boomX, this.sim.boomY, 0xfb923c, 8);
-        this.cameras.main.shake(110, 0.008);
+        this.burst.explode(big ? 30 : 22, this.sim.boomX, this.sim.boomY);
+        this.spawnShards(this.sim.boomX, this.sim.boomY, big ? 0xff4d6d : 0xfb923c, big ? 12 : 8);
+        this.cameras.main.shake(big ? 160 : 110, big ? 0.012 : 0.008);
+        this.zoomKick = Math.max(this.zoomKick, big ? 0.07 : 0.05);
+        if (big) this.bossFlash = 0.12;
+      } else if (ev === 'boss') {
+        audio.sfx('boss');
+        this.showToast('¡EL DIRECTOR MUDO!\nDispárale cuando baje la batuta', 1800);
+        this.cameras.main.shake(400, 0.006);
+      } else if (ev === 'bossdown') {
+        audio.sfx('bossdown');
+        this.addScore(POINTS.bossdown);
+        this.cameras.main.flash(300, 255, 255, 255, false);
+        this.burst.explode(60, this.sim.boss.x, this.sim.boss.y);
+        this.spawnShards(this.sim.boss.x, this.sim.boss.y, 0xd1d5db, 20);
+        this.showToast('¡LA CANCIÓN VUELVE!', 1200);
       } else if (ev === 'portal') {
         audio.sfx('portal');
         this.cameras.main.flash(120, 255, 255, 255, false);
@@ -629,14 +839,14 @@ class PlayScene extends Phaser.Scene {
     const secs = this.level.sections;
     if (this.nextSection >= secs.length || this.sim.x < secs[this.nextSection].x * S.TILE) return;
     // En práctica el punto de control espera a que el jugador esté en una posición segura.
+    // Con corazones también: perder uno te devuelve al inicio del tramo, no del barrio.
     const stable = this.sim.mode === 'ship' || this.sim.onGround;
-    if (this.practice && !stable) return;
+    if (!stable) return;
     this.applySection(this.nextSection);
     this.nextSection++;
-    if (this.practice) {
-      this.checkpoint = S.clone(this.sim);
-      this.showToast('Punto de control', 900);
-    }
+    this.checkpoint = S.clone(this.sim);
+    this.checkpointScore = this.score;
+    this.showToast('Punto de control', 900);
   }
 
   renderPlayer(delta) {
@@ -653,6 +863,13 @@ class PlayScene extends Phaser.Scene {
     }
     this.player.setPosition(s.x, s.y);
     this.player.setFlipY(s.g < 0);
+    // Estirar al saltar, aplastar al caer: vuelve solo a la forma normal.
+    this.squash *= Math.pow(0.0005, delta / 1000);
+    const sq = isShip ? 0 : this.squash;
+    this.player.setScale(0.9 * (1 + sq), 0.9 * (1 - sq));
+    // Golpe de cámara al disparar o romper algo
+    this.zoomKick *= Math.pow(0.0002, delta / 1000);
+    this.cameras.main.setZoom(1 + this.zoomKick);
     if (isShip) {
       this.player.setRotation(Phaser.Math.Clamp(s.vy / 900, -0.6, 0.6));
     } else {
@@ -670,6 +887,7 @@ class PlayScene extends Phaser.Scene {
     const pct = Math.min(100, Math.floor((s.x / this.level.endX) * 100));
     this.bar.width = (496 * pct) / 100;
     this.pctText.setText(`${pct}%`);
+    this.scoreText.setText(`${this.totalScore()} pts`);
 
     // Todo lo peligroso late al compás de la música
     const beat = (s.t / S.BEAT) % 1;
@@ -686,10 +904,34 @@ class PlayScene extends Phaser.Scene {
     const s = this.sim;
     this.foeSprites.forEach((sprite) => sprite.setVisible(false));
     this.foeWarnings.forEach((warn) => warn.setVisible(false));
+    let notes = 0;
     for (const f of s.foes) {
+      if (f.boss) {
+        if (!this.noteSprites[notes]) this.noteSprites.push(this.add.image(0, 0, 'note').setDepth(6));
+        this.noteSprites[notes++].setVisible(true).setPosition(f.x, f.y).setAngle(Math.sin(f.t * 10) * 15);
+        continue;
+      }
       this.foeSprites[f.id].setVisible(true).setPosition(f.x, f.y);
       if (f.x > cam.scrollX + WIDTH + 10) {
         this.foeWarnings[f.id].setVisible(Math.floor(s.t * 12) % 2 === 0).setY(f.y);
+      }
+    }
+    for (let i = notes; i < this.noteSprites.length; i++) this.noteSprites[i].setVisible(false);
+    const b = s.boss;
+    this.bossSprite.setVisible(!!b);
+    this.bossHud.setVisible(!!b && !b.dead);
+    if (b) {
+      this.bossSprite.setPosition(b.x, b.y);
+      this.bossFlash = Math.max(0, (this.bossFlash || 0) - 1 / 60);
+      if (this.bossFlash > 0) this.bossSprite.setTintFill(0xffffff);
+      else this.bossSprite.clearTint();
+      if (b.dead) {
+        const k = Math.min(1, b.deadT / 1.2);
+        this.bossSprite.setAlpha(1 - k).setAngle(k * 40).setScale(1 + k * 0.3);
+      } else {
+        this.bossSprite.setAlpha(1).setAngle(Math.sin(b.t * 3) * 6).setScale(1);
+        this.bossBar.width = (300 * b.hp) / b.max;
+        this.bossBar.setFillStyle(b.hp * 2 <= b.max ? 0xfacc15 : 0xff4d6d);
       }
     }
     while (this.shotSprites.length < s.shots.length) {
@@ -723,6 +965,12 @@ class PlayScene extends Phaser.Scene {
     this.foeSprites.forEach((sprite) => sprite.setVisible(false));
     this.foeWarnings.forEach((warn) => warn.setVisible(false));
     this.shotSprites.forEach((sprite) => sprite.setVisible(false));
+    this.noteSprites.forEach((sprite) => sprite.setVisible(false));
+    this.bossSprite.setVisible(false);
+    this.bossHud.setVisible(false);
+    this.cameras.main.setZoom(1);
+    this.lives--;
+    this.refreshHearts();
 
     let record = false;
     if (!this.practice && pct > (save.data.best[this.levelIndex] || 0)) {
@@ -731,8 +979,42 @@ class PlayScene extends Phaser.Scene {
       record = pct >= 5;
     }
     const line = DEATH_LINES.find(([limit]) => pct < limit)[1];
-    this.showToast(record ? `¡NUEVO RÉCORD: ${pct}%!\n${line}` : `${pct}%  ${line}`, 760);
-    this.time.delayedCall(760, () => { if (this.phase === 'dying') this.restartAttempt(); });
+    if (this.lives <= 0) {
+      this.time.delayedCall(700, () => this.gameOver(pct));
+      return;
+    }
+    const left = this.practice ? '' : `\n${this.lives} ${this.lives === 1 ? 'corazón' : 'corazones'}`;
+    this.showToast(record ? `¡NUEVO RÉCORD: ${pct}%!${left}` : `${pct}%  ${line}${left}`, 900);
+    this.time.delayedCall(900, () => { if (this.phase === 'dying') this.restartAttempt(); });
+  }
+
+  gameOver(pct) {
+    this.phase = 'gameover';
+    audio.sfx('gameover');
+    const items = [
+      this.add.rectangle(0, 0, WIDTH, HEIGHT, 0x000000, 0.78).setOrigin(0),
+      this.add.text(WIDTH / 2, 170, 'SILENCIO', {
+        fontFamily: FONT, fontSize: '64px', fontStyle: '900', color: '#ffffff', stroke: '#ff4d6d', strokeThickness: 6,
+      }).setOrigin(0.5),
+      this.add.text(WIDTH / 2, 235, 'Te quedaste sin corazones. La Estática apagó la canción... por ahora.', {
+        fontFamily: FONT, fontSize: '18px', color: '#e0e7ff',
+      }).setOrigin(0.5),
+      this.add.text(WIDTH / 2, 300, `Llegaste al ${pct}%   ·   Puntaje: ${this.totalScore()}`, {
+        fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#facc15',
+      }).setOrigin(0.5),
+    ];
+    const again = this.add.text(WIDTH / 2, 380, 'ESPACIO: volver a intentarlo', {
+      fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#ffffff', backgroundColor: '#be185d', padding: { x: 18, y: 10 },
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    again.on('pointerdown', () => this.retry());
+    const menu = this.add.text(WIDTH / 2, 440, 'Q: menú', { fontFamily: FONT, fontSize: '18px', color: '#c7d2fe' })
+      .setOrigin(0.5).setInteractive({ useHandCursor: true });
+    menu.on('pointerdown', () => this.toMenu());
+    items.push(again, menu);
+    this.overlay.add(items);
+    items.forEach((it) => it.setScrollFactor(0));
+    this.overlay.setVisible(true);
+    this.pauseButton.setVisible(false);
   }
 
   win() {
@@ -745,9 +1027,17 @@ class PlayScene extends Phaser.Scene {
     this.tweens.add({ targets: this.player, x: this.player.x + 300, y: 280, angle: 720, scale: 0, duration: 600, ease: 'Cubic.easeIn' });
 
     const got = this.sim.coins;
+    this.cameras.main.setZoom(1);
+    this.heartBonus = this.practice ? 0 : this.lives * POINTS.heart;
+    this.finalScore = this.totalScore() + this.heartBonus;
+    this.newBest = false;
     if (!this.practice) {
       save.data.best[this.levelIndex] = 100;
       save.data.coins[this.levelIndex] = (save.data.coins[this.levelIndex] || 0) | got;
+      if (this.finalScore > (save.data.score[this.levelIndex] || 0)) {
+        save.data.score[this.levelIndex] = this.finalScore;
+        this.newBest = true;
+      }
       save.write();
     }
     this.time.delayedCall(500, () => this.showResult(got));
@@ -766,16 +1056,19 @@ class PlayScene extends Phaser.Scene {
       items.push(star);
     });
     const summary = this.practice
-      ? 'En práctica no se guardan récords. ¿Te atreves sin puntos de control?'
-      : `Intentos: ${this.attempts}   ·   Estrellas: ${countBits(got)}/3`;
-    items.push(this.add.text(WIDTH / 2, 320, summary, { fontFamily: FONT, fontSize: '22px', color: '#e0e7ff' }).setOrigin(0.5));
+      ? 'En práctica no se guardan récords. ¿Te atreves con solo 3 corazones?'
+      : `Intentos: ${this.attempts}   ·   Estrellas: ${countBits(got)}/3   ·   Bonus corazones: +${this.heartBonus}`;
+    items.push(this.add.text(WIDTH / 2, 310, summary, { fontFamily: FONT, fontSize: '20px', color: '#e0e7ff' }).setOrigin(0.5));
+    items.push(this.add.text(WIDTH / 2, 348, `PUNTAJE: ${this.finalScore}${this.newBest ? '   ¡NUEVO MEJOR!' : ''}`, {
+      fontFamily: FONT, fontSize: '26px', fontStyle: '900', color: '#facc15',
+    }).setOrigin(0.5));
     const hasNext = this.levelIndex < LEVELS.length - 1;
-    const next = this.add.text(WIDTH / 2, 390, hasNext ? 'ESPACIO: siguiente nivel' : 'ESPACIO: volver al menú', {
+    const next = this.add.text(WIDTH / 2, 405, hasNext ? 'ESPACIO: siguiente nivel' : 'ESPACIO: ver el final', {
       fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#ffffff', backgroundColor: '#4338ca', padding: { x: 18, y: 10 },
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     next.on('pointerdown', () => this.toNext());
     items.push(next);
-    const menu = this.add.text(WIDTH / 2, 450, 'Q: menú', { fontFamily: FONT, fontSize: '18px', color: '#c7d2fe' })
+    const menu = this.add.text(WIDTH / 2, 462, 'Q: menú', { fontFamily: FONT, fontSize: '18px', color: '#c7d2fe' })
       .setOrigin(0.5).setInteractive({ useHandCursor: true });
     menu.on('pointerdown', () => this.toMenu());
     items.push(menu);
@@ -788,6 +1081,7 @@ class PlayScene extends Phaser.Scene {
   togglePause() {
     if (this.phase === 'play') {
       this.phase = 'paused';
+      this.cameras.main.setZoom(1);
       audio.pause();
       this.tweens.pauseAll();
       const items = [
@@ -819,7 +1113,10 @@ class PlayScene extends Phaser.Scene {
     if (this.levelIndex < LEVELS.length - 1) {
       this.scene.start('Play', { level: this.levelIndex + 1, practice: this.practice });
     } else {
-      this.toMenu();
+      this.scene.start('Story', {
+        pages: STORY_ENDING, title: 'Final', footer: `FIN · Puntaje en la Torre Tormenta: ${this.finalScore}`,
+        next: { scene: 'Menu', data: { level: this.levelIndex } },
+      });
     }
   }
 
@@ -843,7 +1140,7 @@ const config = {
   backgroundColor: '#0d0b2b',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: 'arcade', arcade: { gravity: { y: 0 } } },
-  scene: [BootScene, MenuScene, PlayScene],
+  scene: [BootScene, MenuScene, StoryScene, PlayScene],
 };
 
 const game = new Phaser.Game(config);

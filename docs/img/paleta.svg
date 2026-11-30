@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="150" viewBox="0 0 760 150" font-family="Segoe UI, Verdana, sans-serif">
+<rect width="760" height="150" fill="#fff"/>
+<rect x="10" y="10" width="140" height="80" rx="8" fill="#0D0B2B" stroke="#d1d5db"/>
+<text x="10" y="110" font-size="13" font-weight="bold" fill="#111">Noche de Metrónoma</text>
+<text x="10" y="127" font-size="12" fill="#444">#0D0B2B</text>
+<text x="10" y="143" font-size="11" fill="#666">Fondo</text>
+<rect x="160" y="10" width="140" height="80" rx="8" fill="#F472B6" stroke="#d1d5db"/>
+<text x="160" y="110" font-size="13" font-weight="bold" fill="#111">Rosa Lumi</text>
+<text x="160" y="127" font-size="12" fill="#444">#F472B6</text>
+<text x="160" y="143" font-size="11" fill="#666">Protagonista, corazones</text>
+<rect x="310" y="10" width="140" height="80" rx="8" fill="#22D3EE" stroke="#d1d5db"/>
+<text x="310" y="110" font-size="13" font-weight="bold" fill="#111">Cian alma</text>
+<text x="310" y="127" font-size="12" fill="#444">#22D3EE</text>
+<text x="310" y="143" font-size="11" fill="#666">Poder, HUD</text>
+<rect x="460" y="10" width="140" height="80" rx="8" fill="#FF4D6D" stroke="#d1d5db"/>
+<text x="460" y="110" font-size="13" font-weight="bold" fill="#111">Rojo Estática</text>
+<text x="460" y="127" font-size="12" fill="#444">#FF4D6D</text>
+<text x="460" y="143" font-size="11" fill="#666">Peligro, jefe</text>
+<rect x="610" y="10" width="140" height="80" rx="8" fill="#FACC15" stroke="#d1d5db"/>
+<text x="610" y="110" font-size="13" font-weight="bold" fill="#111">Oro estrella</text>
+<text x="610" y="127" font-size="12" fill="#444">#FACC15</text>
+<text x="610" y="143" font-size="11" fill="#666">Estrellas, puntaje</text>
+</svg>

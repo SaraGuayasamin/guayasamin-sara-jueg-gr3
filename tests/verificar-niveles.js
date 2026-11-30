@@ -16,7 +16,8 @@ function solve(level, opts) {
 
   // Solo se prueba disparar con algo destruible cerca, para no multiplicar la búsqueda.
   const hasTarget = (s) => s.foes.some((f) => f.x > s.x && f.x - s.x < 700)
-    || level.walls.some((w) => !s.broken.includes(w.id) && w.x0 > s.x && w.x0 - s.x < 460);
+    || level.walls.some((w) => !s.broken.includes(w.id) && w.x0 > s.x && w.x0 - s.x < 460)
+    || (s.boss && !s.boss.dead);
 
   function dfs(state, depth, hold, fire) {
     const s = S.clone(state);
@@ -28,13 +29,15 @@ function solve(level, opts) {
     }
     // Buscando todas las estrellas, una ruta que deja atrás una sin recoger ya no sirve.
     if (opts.allCoins && level.coins.some((c) => !(s.coins & (1 << c.i)) && s.x > c.cx + 60)) return false;
-    const key = [depth, Math.round(s.y / 2), Math.round(s.vy / 25), s.g, s.mode, s.onGround, hold, s.coins, s.used.length, Math.floor(s.soul * 2), s.broken.length, s.foes.length, s.shots.length].join();
+    const key = [depth, Math.round(s.y / 2), Math.round(s.vy / 25), s.g, s.mode, s.onGround, hold, s.coins, s.used.length, Math.floor(s.soul * 2), s.broken.length, s.foes.length, s.shots.length, s.vj, s.boss ? s.boss.hp : -1].join();
     if (seen.has(key)) return false;
     seen.add(key);
     if (++nodes > opts.maxNodes) throw new Error('límite de búsqueda');
     const canFire = !opts.noFire && s.soul >= 1 && hasTarget(s);
     for (const next of hold ? [true, false] : [false, true]) {
-      for (const shoot of canFire ? [false, true] : [false]) {
+      // Contra el jefe conviene probar primero disparar.
+      const bossFight = s.boss && !s.boss.dead;
+      for (const shoot of canFire ? (bossFight ? [true, false] : [false, true]) : [false]) {
         inputs[depth + 1] = (next ? 1 : 0) | (shoot ? 2 : 0);
         if (dfs(s, depth + 1, next, shoot)) return true;
       }
