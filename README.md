@@ -52,6 +52,18 @@ Lumi corre sola al ritmo de la música. Tú decides cuándo saltar y cuándo lan
 
 Cada nivel esconde 3 estrellas opcionales.
 
+## Música
+
+Cada nivel tiene la melodía de una obra clásica en **dominio público**, transcrita nota por nota y
+sintetizada en chiptune con Web Audio a 128 BPM (no se usa ninguna grabación ni arreglo ajeno):
+
+| Nivel | Obra | Compositor |
+| --- | --- | --- |
+| Primer Pulso | *Rondo alla turca* (Sonata K. 331) | W. A. Mozart (1756-1791) |
+| Gravedad Cero | *Tocata y fuga en Re menor* BWV 565 | J. S. Bach (1685-1750) |
+| Tormenta | *Verano*, III. Presto, de *Las cuatro estaciones* | A. Vivaldi (1678-1741) |
+| Jefe: Director Mudo | *En la gruta del rey de la montaña* (Peer Gynt) | E. Grieg (1843-1907) |
+
 ## Estructura
 
 | Archivo | Contenido |
@@ -61,6 +73,7 @@ Cada nivel esconde 3 estrellas opcionales.
 | `juego/game.js` | Escenas (Boot, Menú, Historia, Juego), cámara, HUD, entrada y gráficos |
 | `juego/sim.js` | Física determinista a paso fijo, poder, enemigos y jefe, sin dependencias |
 | `juego/levels.js` | Diseño de los niveles |
+| `juego/musica.js` | Melodías clásicas transcritas (dominio público) |
 | `juego/audio.js` | Música y efectos generados con Web Audio |
 | `tests/verificar-niveles.js` | Bot que comprueba que cada nivel (y el jefe) se puede completar |
 | `docs/GDD.md` | Game Design Document |

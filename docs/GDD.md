@@ -213,13 +213,16 @@ Regla: **rojo = peligro, cian = tuyo, oro = recompensa**.
 
 ### Audio
 
-**Música (BGM):** sintetizada en vivo con Web Audio API a 128 BPM. Se construye por capas: bombo y hi-hat desde el inicio, arpegio desde el compás 2, caja desde el 4, hi-hat rápido desde el 8 y una nota larga aguda desde el 16. El bajo en sierra sigue la progresión de acordes. Cada nivel tiene su tónica y progresión:
+**Música (BGM):** cada nivel usa la melodía de una obra clásica en **dominio público** (sus autores murieron hace más de 70 años). Las melodías están transcritas nota por nota en `juego/musica.js` y se sintetizan en estilo chiptune con Web Audio API a 128 BPM; no se usa ninguna grabación ni arreglo de terceros. Debajo suena una base original: bombo y hi-hat desde el inicio, caja desde el compás 4, hi-hat rápido desde el 8, bajo en sierra y un arpegio suave sobre el acorde de cada compás.
 
-| Nivel | Tónica | Progresión |
-| --- | --- | --- |
-| Primer Pulso | La menor | i – VI – III – VII |
-| Gravedad Cero | Re menor | i – VI – III – VII |
-| Tormenta | Mi menor | i – III – VII – VI |
+| Nivel | Obra | Compositor | Tono | Por qué encaja |
+| --- | --- | --- | --- | --- |
+| Primer Pulso | *Rondo alla turca* | Mozart (†1791) | La menor | Alegre y rápida, para aprender a saltar |
+| Gravedad Cero | *Tocata y fuga en Re menor* | Bach (†1750) | Re menor | Misteriosa, como el cielo roto de los Observatorios |
+| Tormenta | *Verano*, III. Presto "La tormenta" | Vivaldi (†1741) | Sol menor | La obra describe literalmente una tormenta |
+| Jefe | *En la gruta del rey de la montaña* | Grieg (†1907) | Si menor | Tema clásico de amenaza que crece; cambia en el compás siguiente a la aparición del jefe y sube una octava en cada vuelta |
+
+**Relación con la historia:** el villano es un director de orquesta que silenció la ciudad, así que Lumi le devuelve a Metrónoma justamente la música de orquesta que él calló.
 
 Al reaparecer, la música salta al compás exacto donde está Lumi, para que el ritmo siga coincidiendo con los obstáculos.
 
@@ -287,6 +290,7 @@ flowchart LR
 | Física del jugador | Simulación propia a paso fijo (1/120 s) en `sim.js` | Determinista: el mismo input siempre da el mismo resultado, así el bot puede verificar los niveles |
 | Física decorativa | Arcade Physics | Fragmentos que rebotan al romper muros, naves o al jefe |
 | Arte | `Phaser.Graphics` → texturas | Sin archivos de imagen; todo se genera al cargar |
+| Música | Obras clásicas de dominio público transcritas en `musica.js` | Melodías reconocibles sin problemas de derechos de autor |
 | Audio | Web Audio API | Música y SFX procedurales, sin archivos de audio |
 | Editor | VS Code + Live Server | Recarga inmediata en el navegador |
 | Asistencia | Claude Code (asistente de IA) | Apoyo en programación, en el bot verificador y en la revisión de los textos |

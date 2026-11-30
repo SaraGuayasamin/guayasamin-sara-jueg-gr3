@@ -817,6 +817,7 @@ class PlayScene extends Phaser.Scene {
         if (big) this.bossFlash = 0.12;
       } else if (ev === 'boss') {
         audio.sfx('boss');
+        audio.setPiece('grieg');
         this.showToast('¡EL DIRECTOR MUDO!\nDispárale cuando baje la batuta', 1800);
         this.cameras.main.shake(400, 0.006);
       } else if (ev === 'bossdown') {

@@ -97,7 +97,7 @@ const PulsoLevels = (() => {
     b.adv(4).finish();
     return b.done({
       name: 'Primer Pulso', difficulty: 'Fácil', stars: 1,
-      music: { root: 45, prog: [0, -4, 3, -2], minor: true },
+      music: { root: 45, piece: 'rondo' },
     });
   };
 
@@ -132,7 +132,7 @@ const PulsoLevels = (() => {
     b.adv(4).finish();
     return b.done({
       name: 'Gravedad Cero', difficulty: 'Media', stars: 2,
-      music: { root: 38, prog: [0, -4, 3, -2], minor: true },
+      music: { root: 38, piece: 'tocata' },
     });
   };
 
@@ -177,7 +177,7 @@ const PulsoLevels = (() => {
     b.finish();
     return b.done({
       name: 'Tormenta', difficulty: 'Difícil', stars: 3,
-      music: { root: 40, prog: [0, 3, -2, -4], minor: true },
+      music: { root: 43, piece: 'verano' },
     });
   };
 

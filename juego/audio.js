@@ -72,9 +72,17 @@ class PulsoAudio {
       sixteenth,
       start: this.ctx.currentTime + 0.03 - offset,
       next: Math.ceil(offset / sixteenth),
+      piece: PulsoMusica[music.piece],
+      melStart: 2, // la melodía entra después de dos compases de introducción
+      pending: null,
     };
     this.timer = setInterval(() => this.schedule(), 25);
     this.schedule();
+  }
+
+  // Cambia de obra (por ejemplo, al aparecer el jefe) en el siguiente compás, sin perder el pulso.
+  setPiece(name) {
+    if (this.song && PulsoMusica[name]) this.song.pending = name;
   }
 
   stop() {
@@ -102,22 +110,42 @@ class PulsoAudio {
     const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
     const bar = Math.floor(i / 16);
     const pos = i % 16;
-    const root = s.music.root + s.music.prog[bar % s.music.prog.length];
-    const third = s.music.prog[bar % s.music.prog.length] === 0 || s.music.prog[bar % s.music.prog.length] === 3 ? 3 : 4;
+    if (pos === 0 && s.pending) {
+      s.piece = PulsoMusica[s.pending];
+      s.melStart = bar;
+      s.introBar = bar;
+      s.pending = null;
+    }
+    const piece = s.piece;
+    const mbar = bar - s.melStart;
+    const chord = mbar >= 0 ? piece.chords[mbar % piece.chords.length] : piece.chords[0];
+    const root = (piece.root || s.music.root) + chord[0];
+    const third = chord[1] === 'm' ? 3 : 4;
+    // Las capas de percusión crecen con el tiempo; tras un cambio de obra entran todas de golpe.
+    const age = s.introBar !== undefined ? 99 : bar;
 
     if (pos % 4 === 0) this.tone('sine', 140, t, 0.16, 0.9, 42);
     if (pos % 4 === 2) this.hit(t, 0.05, 0.22, 7000);
-    if (bar >= 4 && pos % 8 === 4) this.hit(t, 0.14, 0.32, 1800);
-    if (bar >= 8 && pos % 2 === 1) this.hit(t, 0.025, 0.09, 9000);
+    if (age >= 4 && pos % 8 === 4) this.hit(t, 0.14, 0.32, 1800);
+    if (age >= 8 && pos % 2 === 1) this.hit(t, 0.025, 0.09, 9000);
 
     if ([0, 3, 6, 8, 11, 14].includes(pos)) this.tone('sawtooth', midi(root), t, 0.16, 0.2);
 
-    if (bar >= 2) {
-      const arp = [0, third, 7, 12, 7, third, 12, 7];
-      const note = root + 24 + arp[(pos + (bar >= 12 ? bar : 0)) % arp.length];
-      if (pos % 2 === 0 || bar >= 8) this.tone('square', midi(note), t, 0.09, 0.055);
+    // Acompañamiento: arpegio suave del acorde de cada compás
+    const arp = [0, third, 7, 12, 7, third, 12, 7];
+    if (pos % 2 === 0) this.tone('square', midi(root + 24 + arp[pos % arp.length]), t, 0.08, 0.025);
+
+    // Melodía de la obra clásica, en primer plano
+    if (mbar >= 0) {
+      const k = (mbar * 16 + pos) % piece.steps.length;
+      const note = piece.steps[k];
+      if (note) {
+        const lift = piece.octaveUp && Math.floor(mbar / piece.bars) % 2 === 1 ? 12 : 0;
+        const dur = Math.max(0.08, note.len * s.sixteenth * 0.85);
+        this.tone('square', midi(note.midi + lift), t, dur, 0.075);
+        this.tone('triangle', midi(note.midi + lift - 12), t, dur, 0.06);
+      }
     }
-    if (bar >= 16 && pos % 16 === 0) this.tone('triangle', midi(root + 36 + third), t, 0.8, 0.09);
   }
 
   sfx(name) {
