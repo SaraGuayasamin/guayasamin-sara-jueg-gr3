@@ -9,6 +9,8 @@ Juego de ritmo y reflejos al estilo *Geometry Dash*, hecho con **Phaser 3** para
 
 **Jugar directo:** https://saraguayasamin.github.io/guayasamin-sara-jueg-gr3/juego/
 
+**itch.io:** https://saraguayasamin.itch.io/brisamisa
+
 **Game Design Document:** [docs/GDD.md](docs/GDD.md)
 
 ## La historia
@@ -77,7 +79,7 @@ sintetizada en chiptune con Web Audio a 128 BPM (no se usa ninguna grabación ni
 | `juego/audio.js` | Música y efectos generados con Web Audio |
 | `tests/verificar-niveles.js` | Bot que comprueba que cada nivel (y el jefe) se puede completar |
 | `docs/GDD.md` | Game Design Document |
-| `.github/workflows/desplegar-pages.yml` | CI/CD: verifica los niveles y despliega el sitio en GitHub Pages |
+| `.github/workflows/desplegar-pages.yml` | CI/CD: verifica los niveles y publica en GitHub Pages e itch.io (Butler) |
 
 ## Ejecutar en local
 
@@ -88,3 +90,15 @@ Para comprobar los niveles (requiere Node.js):
 ```bash
 node --stack-size=60000 tests/verificar-niveles.js
 ```
+
+## Publicación automática (CI/CD)
+
+Cada push a `main` ejecuta `.github/workflows/desplegar-pages.yml`:
+
+1. **verificar:** el bot comprueba que todos los niveles se pueden completar. Si falla, no se publica nada.
+2. **desplegar:** sube la landing y el juego a la rama `gh-pages` (GitHub Pages).
+3. **itchio:** descarga Butler y sube la carpeta `juego/` al canal `html5` de itch.io.
+
+Para el paso 3 hay que guardar la API key de itch.io como secreto `BUTLER_API_KEY` en
+*Settings → Secrets and variables → Actions*. Si el usuario o la página de itch.io no son
+`saraguayasamin/brisamisa`, se definen las variables `ITCH_USER` e `ITCH_GAME` en la misma pantalla.

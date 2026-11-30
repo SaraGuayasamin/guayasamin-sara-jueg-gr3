@@ -1,9 +1,13 @@
-# Cada push a main: el bot verifica los niveles y, si todo pasa, publica el sitio en GitHub Pages.
+# Cada push a main: el bot verifica los niveles y, si todo pasa, publica en dos lugares:
+#   1. GitHub Pages: el sitio armado (landing en la raíz, juego en juego/) se sube a la rama gh-pages.
+#   2. itch.io: la carpeta juego/ se sube con Butler, la herramienta oficial de itch.io.
 #
-# El sitio armado (landing en la raíz, juego en juego/) se sube a la rama gh-pages, que es la
-# fuente de GitHub Pages en este repositorio. No hace falta cambiar nada en Settings.
+# Para itch.io hace falta un secreto en Settings > Secrets and variables > Actions:
+#   BUTLER_API_KEY  la API key creada en itch.io (Settings > API keys)
+# y, si el usuario o la página no son los de abajo, las variables ITCH_USER e ITCH_GAME.
+# Sin el secreto, el paso de itch.io se salta y GitHub Pages se publica igual.
 
-name: Desplegar en GitHub Pages
+name: Desplegar en GitHub Pages e itch.io
 
 on:
   push:
@@ -49,3 +53,26 @@ jobs:
           git add -A
           git commit -q -m "Publicar ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
+
+  itchio:
+    name: Publicar el juego en itch.io con Butler
+    needs: verificar
+    runs-on: ubuntu-latest
+    env:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+      ITCH_TARGET: ${{ vars.ITCH_USER || 'saraguayasamin' }}/${{ vars.ITCH_GAME || 'brisamisa' }}:html5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Avisar si falta la API key
+        if: env.BUTLER_API_KEY == ''
+        run: echo "::warning::Falta el secreto BUTLER_API_KEY; no se publica en itch.io."
+      - name: Instalar Butler
+        if: env.BUTLER_API_KEY != ''
+        run: |
+          curl -sSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler
+          chmod +x butler/butler
+          ./butler/butler -V
+      - name: Subir juego/ a itch.io (canal html5)
+        if: env.BUTLER_API_KEY != ''
+        run: ./butler/butler push juego "$ITCH_TARGET" --userversion "${GITHUB_SHA::7}"
